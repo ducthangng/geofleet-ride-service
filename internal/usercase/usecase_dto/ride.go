@@ -1,41 +1,26 @@
 package usecase_dto
 
-import "time"
+import (
+	"time"
+
+	"github.com/ducthangng/geofleet/ride-service/internal/domain/entity"
+	"github.com/google/uuid"
+)
 
 // ==========================================
 // DTOs (Data Transfer Objects) for Inputs/Outputs
 // ==========================================
 
-type ToggleStatusInput struct {
-	DriverID  string
-	Latitude  float64
-	Longitude float64
-	Status    string // "ONLINE" or "OFFLINE"
-}
-
-type FareEstimationInput struct {
-	OriginLat      float64
-	OriginLon      float64
-	DestinationLat float64
-	DestinationLon float64
-	ServiceType    string // e.g., "bike", "car-4", "car-7"
-}
-
-type FareEstimationOutput struct {
-	EstimatedPrice float64
-	Currency       string
-	DistanceKM     float64
-	ETAMinutes     int
-}
-
 type RequestRideInput struct {
-	PassengerID    string
-	OriginLat      float64
-	OriginLon      float64
-	DestinationLat float64
-	DestinationLon float64
-	EstimatedPrice float64
-	PaymentMethod  string
+	UserId          uuid.UUID
+	PickupLocation  entity.Point
+	DropoffLocation entity.Point
+
+	RideStatus    entity.RideStatus
+	PaymentMethod entity.PaymentMethod
+
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type RequestRideOutput struct {
@@ -81,4 +66,26 @@ type RateInput struct {
 	UserID  string
 	Rating  int // 1-5
 	Comment string
+}
+
+type ToggleStatusInput struct {
+	DriverID  string
+	Latitude  float64
+	Longitude float64
+	Status    string // "ONLINE" or "OFFLINE"
+}
+
+type FareEstimationInput struct {
+	OriginLat      float64
+	OriginLon      float64
+	DestinationLat float64
+	DestinationLon float64
+	ServiceType    string // e.g., "bike", "car-4", "car-7"
+}
+
+type FareEstimationOutput struct {
+	EstimatedPrice float64
+	Currency       string
+	DistanceKM     float64
+	ETAMinutes     int
 }

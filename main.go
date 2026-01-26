@@ -39,8 +39,8 @@ func main() {
 
 	s := grpc.NewServer()
 
-	rideHandler := handler.NewRideHandler
-	ride_v1.RegisterRideServiceServer(s, rideHandler())
+	rideHandler := handler.NewRideHandler()
+	ride_v1.RegisterRideServiceServer(s, rideHandler)
 
 	// 1. Khởi tạo Health Server
 	healthServer := health.NewServer()

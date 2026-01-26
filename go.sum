@@ -15,8 +15,8 @@ github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/dgryski/go-rendezvous v0.0.0-20200823014737-9f7001d12a5f h1:lO4WD4F/rVNCu3HqELle0jiPLLBs70cWOduZpkS1E78=
 github.com/dgryski/go-rendezvous v0.0.0-20200823014737-9f7001d12a5f/go.mod h1:cuUVRXasLTGF7a8hSLbxyZXjz+1KgoB3wDUb6vlszIc=
-github.com/ducthangng/geofleet-proto v0.0.0-20260113034811-651e1fc9469e h1:eVHZvGL5oMjLVkxy+fpVhAj+0dkmK6KsisDraY7wLy0=
-github.com/ducthangng/geofleet-proto v0.0.0-20260113034811-651e1fc9469e/go.mod h1:2zERKzZECJraxnPwFzlI662W7Y2wHYcvElZHjnLhdYY=
+github.com/ducthangng/geofleet-proto v0.0.0-20260124063825-457a51ee0538 h1:mierm2EVt6QZT3yE1MVo1bP3YqNgD6X3Yn13lcu65Ds=
+github.com/ducthangng/geofleet-proto v0.0.0-20260124063825-457a51ee0538/go.mod h1:2zERKzZECJraxnPwFzlI662W7Y2wHYcvElZHjnLhdYY=
 github.com/frankban/quicktest v1.14.6 h1:7Xjx+VpznH+oBnejlPUj8oUpdxnVs4f8XU8WnHkI4W8=
 github.com/frankban/quicktest v1.14.6/go.mod h1:4ptaffx2x8+WTWXmUCuVU6aPUX1/Mz7zb5vbUoiM6w0=
 github.com/fsnotify/fsnotify v1.9.0 h1:2Ml+OJNzbYCTzsxtv8vKSFD9PbJjmhYF14k/jKC7S9k=

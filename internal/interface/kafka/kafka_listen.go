@@ -30,15 +30,13 @@ func (consumer *KafkaConsumer) Listen(ctx context.Context) error {
 
 		switch eventType {
 		case "REQUEST_RIDE":
-			go consumer.RideHandler.RequestRide(ctx)
+			// go consumer.RideHandler.RequestRide(ctx)
 		case "ACCEPT_RIDE":
-			go consumer.RideHandler.AcceptRide(ctx)
+			// go consumer.RideHandler.AcceptRide(ctx)
 		case "CANCEL_RIDE":
-			go consumer.RideHandler.CancelRide(ctx)
-		case "GET_RIDE_STATUS":
-			go consumer.RideHandler.GetRideStatus(ctx)
+			// go consumer.RideHandler.CancelRide(ctx)s
 		case "COMPLETE_RIDE":
-			go consumer.RideHandler.CompleteRide(ctx)
+			// go consumer.RideHandler.CompleteRide(ctx)
 
 		default:
 			continue

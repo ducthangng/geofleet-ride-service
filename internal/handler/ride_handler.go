@@ -2,10 +2,15 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	ride_v1 "github.com/ducthangng/geofleet-proto/gen/go/ride/v1"
+	"github.com/ducthangng/geofleet/ride-service/internal/domain/entity"
 	usecase "github.com/ducthangng/geofleet/ride-service/internal/usercase"
+	"github.com/ducthangng/geofleet/ride-service/internal/usercase/usecase_dto"
+	"github.com/google/uuid"
+	"google.golang.org/grpc"
 )
 
 type RideHandler struct {
@@ -19,7 +24,48 @@ func NewRideHandler() *RideHandler {
 	}
 }
 
-func (rhl *RideHandler) GetRideStatus(input *ride_v1.GetRideStatusRequest, stream ride_v1.RideService_GetRideStatusServer) error {
+func (rhl *RideHandler) RequestRide(input *ride_v1.RequestRideRequest, stream grpc.ServerStreamingServer[ride_v1.RequestRideResponse]) error {
+	// receive the ride request --> pass downto usecase
+	ctx := stream.Context()
+
+	userUUID, err := uuid.Parse(input.UserId)
+	if err != nil {
+		return errors.New("invalid user id")
+	}
+
+	// deep copy Pickup & Dropoff
+	var PickupLocation entity.Point
+	var DropoffLocation entity.Point
+
+	PickupLocation.Copy(input.PickupPoint)
+	DropoffLocation.Copy(input.DropoffPoint)
+
+	// createdAt
+	var createdAt time.Time
+	if input.CreatedAt == nil {
+		createdAt = time.Now()
+	} else {
+		createdAt = input.CreatedAt.AsTime()
+	}
+
+	_, err = rhl.RideUsecase.RequestRide(ctx, usecase_dto.RequestRideInput{
+		UserId:          userUUID,
+		PickupLocation:  PickupLocation,
+		DropoffLocation: DropoffLocation,
+		RideStatus:      entity.RideStatus(input.RideStatus),
+		PaymentMethod:   entity.PaymentMethod(input.PaymentMethod),
+		CreatedAt:       createdAt,
+		UpdatedAt:       time.Now(),
+	})
+
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (rhl *RideHandler) TrackMultipleRides(input *ride_v1.TrackMultipleRidesRequest, stream grpc.ServerStreamingServer[ride_v1.TrackMultipleRidesResponse]) error {
 	ctx := stream.Context()
 
 	ticker := time.NewTicker(2 * time.Second)
@@ -33,15 +79,15 @@ func (rhl *RideHandler) GetRideStatus(input *ride_v1.GetRideStatusRequest, strea
 			return ctx.Err()
 
 		case <-ticker.C:
-			ride, err := rhl.RideUsecase.GetTripStatus(ctx, input.RideId)
+			ride, err := rhl.RideUsecase.GetTripStatus(ctx, input.RideIds[0]) // assume
 			if err != nil {
 				return err
 			}
 
-			err = stream.Send(&ride_v1.GetRideStatusResponse{
-				RideId: ride.RideID,
-				///
-			})
+			// err = stream.Send(&ride_v1.GetRideStatusResponse{
+			// 	// RideId: ride.RideID,
+			// 	///
+			// })
 
 			if err != nil {
 				return err
@@ -60,14 +106,6 @@ func isTerminatedTrip(s ride_v1.RideStatus) bool {
 	}
 
 	return false
-}
-
-func (rhl *RideHandler) TrackMultipleRides(input *ride_v1.TrackMultipleRidesRequest, stream ride_v1.RideService_TrackMultipleRidesServer) error {
-	return nil
-}
-
-func (rhl *RideHandler) RequestRide(ctx context.Context) error {
-	return nil
 }
 
 func (rhl *RideHandler) AcceptRide(ctx context.Context) error {
