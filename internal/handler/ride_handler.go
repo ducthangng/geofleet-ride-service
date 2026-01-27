@@ -15,22 +15,24 @@ import (
 
 type RideHandler struct {
 	RideUsecase usecase.RideUsecase
-	ride_v1.UnimplementedRideServiceServer
+	ride_v1.RideServiceServer
 }
 
-func NewRideHandler() *RideHandler {
+func NewRideHandler(usecaseLayer usecase.RideUsecase) *RideHandler {
 	return &RideHandler{
-		// RideUsecase: usecase,
+		RideUsecase: usecaseLayer,
 	}
 }
 
-func (rhl *RideHandler) RequestRide(input *ride_v1.RequestRideRequest, stream grpc.ServerStreamingServer[ride_v1.RequestRideResponse]) error {
+/*
+Gateway call request ride as a Unary call --> request ride returns only an RideID
+Gateway then make a subscribe request to
+*/
+func (rhl *RideHandler) RequestRide(ctx context.Context, input *ride_v1.RequestRideRequest) (*ride_v1.RequestRideResponse, error) {
 	// receive the ride request --> pass downto usecase
-	ctx := stream.Context()
-
 	userUUID, err := uuid.Parse(input.UserId)
 	if err != nil {
-		return errors.New("invalid user id")
+		return nil, errors.New("invalid user id")
 	}
 
 	// deep copy Pickup & Dropoff
@@ -48,7 +50,7 @@ func (rhl *RideHandler) RequestRide(input *ride_v1.RequestRideRequest, stream gr
 		createdAt = input.CreatedAt.AsTime()
 	}
 
-	_, err = rhl.RideUsecase.RequestRide(ctx, usecase_dto.RequestRideInput{
+	output, err := rhl.RideUsecase.RequestRide(ctx, usecase_dto.RequestRideInput{
 		UserId:          userUUID,
 		PickupLocation:  PickupLocation,
 		DropoffLocation: DropoffLocation,
@@ -59,8 +61,18 @@ func (rhl *RideHandler) RequestRide(input *ride_v1.RequestRideRequest, stream gr
 	})
 
 	if err != nil {
-		return err
+		return nil, err
 	}
+
+	result := &ride_v1.RequestRideResponse{
+		RideId:     output.RideID,
+		RideStatus: ride_v1.RideStatus(output.RideStatus),
+	}
+
+	return result, nil
+}
+
+func (rhl *RideHandler) SubscribeRideUpdate(*ride_v1.SubscribeRideUpdateRequest, grpc.ServerStreamingServer[ride_v1.SubscribeRideUpdateResponse]) error {
 
 	return nil
 }

@@ -8,6 +8,8 @@ import (
 	"database/sql/driver"
 	"fmt"
 
+	"github.com/ducthangng/geofleet/ride-service/internal/domain/entity"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -101,13 +103,13 @@ func (ns NullRideStatus) Value() (driver.Value, error) {
 	return string(ns.RideStatus), nil
 }
 
-type Ride struct {
-	ID             pgtype.UUID        `json:"id"`
-	PassengerID    pgtype.UUID        `json:"passenger_id"`
+type RideServiceRide struct {
+	ID             uuid.UUID          `json:"id"`
+	UserID         uuid.UUID          `json:"user_id"`
 	DriverID       pgtype.UUID        `json:"driver_id"`
-	PickupPoint    interface{}        `json:"pickup_point"`
-	DropoffPoint   interface{}        `json:"dropoff_point"`
-	Status         RideStatus         `json:"status"`
+	PickupPoint    entity.Point       `json:"pickup_point"`
+	DropoffPoint   entity.Point       `json:"dropoff_point"`
+	RideStatus     RideStatus         `json:"ride_status"`
 	PickupAddress  string             `json:"pickup_address"`
 	DropoffAddress string             `json:"dropoff_address"`
 	EstimatedFare  pgtype.Numeric     `json:"estimated_fare"`
@@ -119,12 +121,12 @@ type Ride struct {
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
-type RideAuditLog struct {
-	ID        pgtype.UUID        `json:"id"`
-	RideID    pgtype.UUID        `json:"ride_id"`
+type RideServiceRideAuditLog struct {
+	ID        uuid.UUID          `json:"id"`
+	RideID    uuid.UUID          `json:"ride_id"`
 	OldStatus NullRideStatus     `json:"old_status"`
 	NewStatus RideStatus         `json:"new_status"`
-	ActionBy  pgtype.UUID        `json:"action_by"`
+	ActionBy  uuid.UUID          `json:"action_by"`
 	Note      pgtype.Text        `json:"note"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }

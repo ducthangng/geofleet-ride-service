@@ -10,3 +10,20 @@ sql:
         sql_package: "pgx/v5" # Best practice driver
         emit_json_tags: true  # Adds json:"id" to struct
         emit_interface: true  # Useful for mocking/testing
+
+        overrides:
+          - db_type: "uuid"
+            go_type: "github.com/google/uuid.UUID"
+
+          - db_type: "geography"
+            go_type: "github.com/ducthangng/geofleet/ride-service/internal/domain/entity.Point"
+
+          # Thêm cái này để "bắt" các kết quả từ hàm ST_AsBinary đã cast sang bytea
+          - db_type: "bytea"
+            go_type: "github.com/ducthangng/geofleet/ride-service/internal/domain/entity.Point"
+
+          - column: "ride_service.rides.pickup_point"
+            go_type: "github.com/ducthangng/geofleet/ride-service/internal/domain/entity.Point"
+
+          - column: "ride_service.rides.dropoff_point"
+            go_type: "github.com/ducthangng/geofleet/ride-service/internal/domain/entity.Point"

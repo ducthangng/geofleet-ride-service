@@ -24,8 +24,8 @@ type RequestRideInput struct {
 }
 
 type RequestRideOutput struct {
-	RideID string
-	Status string
+	RideID     string
+	RideStatus entity.RideStatus
 }
 
 type RideStatusOutput struct {

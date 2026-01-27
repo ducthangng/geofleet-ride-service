@@ -3,17 +3,21 @@ package usecase
 import (
 	"context"
 
+	"github.com/ducthangng/geofleet/ride-service/internal/domain/entity"
 	"github.com/ducthangng/geofleet/ride-service/internal/interface/postgis"
+	"github.com/ducthangng/geofleet/ride-service/internal/interface/redis"
 	"github.com/ducthangng/geofleet/ride-service/internal/usercase/usecase_dto"
 )
 
 type RideUsecaseService struct {
-	RideDataService postgis.Querier
+	DataService      postgis.Querier
+	RedisDataService redis.Querier
 }
 
-func NewUserUsecaseInteractor(dataService postgis.Querier) *RideUsecaseService {
+func NewUserUsecaseInteractor(dataService postgis.Querier, redis redis.Querier) *RideUsecaseService {
 	return &RideUsecaseService{
-		RideDataService: dataService,
+		DataService:      dataService,
+		RedisDataService: redis,
 	}
 }
 
@@ -38,7 +42,58 @@ func (rui *RideUsecaseService) CalculateFare(ctx context.Context, input usecase_
 @Tech: Create a record in Postgres with status CREATED. No driver assigned yet.
 */
 func (rui *RideUsecaseService) RequestRide(ctx context.Context, input usecase_dto.RequestRideInput) (usecase_dto.RequestRideOutput, error) {
-	return usecase_dto.RequestRideOutput{}, nil
+	// create new ride to database
+
+	var (
+		output usecase_dto.RequestRideOutput
+		err    error
+	)
+
+	newRide, err := rui.DataService.CreateRide(ctx, postgis.CreateRideParams{
+		UserID:           input.UserId,
+		PickupLongitude:  input.PickupLocation.Longitude,
+		PickupLatitude:   input.PickupLocation.Latitude,
+		DropoffLongitude: input.DropoffLocation.Longitude,
+		DropoffLatitude:  input.DropoffLocation.Latitude,
+		PickupAddress:    input.PickupLocation.Address,
+		DropoffAddress:   input.DropoffLocation.Address,
+		PaymentMethod:    ToDBPaymentMethod(input.PaymentMethod),
+	})
+
+	if err != nil {
+		return output, err
+	}
+
+	// push to redis pub/sub
+	err = rui.RedisDataService.PublishNewRideRequest(ctx, entity.Ride{
+		RideID:       newRide.ID,
+		UserID:       input.UserId,
+		PickupPoint:  input.PickupLocation,
+		DropoffPoint: input.DropoffLocation,
+	})
+
+	if err != nil {
+		return output, err
+	}
+
+	// return to gateway
+	return usecase_dto.RequestRideOutput{
+		RideID:     newRide.ID.String(),
+		RideStatus: entity.RIDE_STATUS_CREATED, // default
+	}, nil
+}
+
+func ToDBPaymentMethod(input entity.PaymentMethod) postgis.PaymentMethod {
+	switch input {
+	case entity.PAYMENT_METHOD_CASH:
+		return postgis.PaymentMethodCASH
+	case entity.PAYMENT_METHOD_CARD:
+		return postgis.PaymentMethodCARD
+	case entity.PAYMENT_METHOD_WALLET:
+		return postgis.PaymentMethodWALLET
+	default:
+		return postgis.PaymentMethodCARD // default
+	}
 }
 
 /*

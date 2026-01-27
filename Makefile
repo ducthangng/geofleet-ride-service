@@ -1,4 +1,4 @@
-BINARY=user-service
+BINARY=ride-service
 .DEFAULT_GOAL := run
 
 dev:

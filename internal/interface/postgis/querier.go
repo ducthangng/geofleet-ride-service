@@ -7,20 +7,19 @@ package postgis
 import (
 	"context"
 
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/google/uuid"
 )
 
 type Querier interface {
-	// Optimistic Locking: Only assign if currently MATCHING and no driver set
-	AssignDriver(ctx context.Context, arg AssignDriverParams) (Ride, error)
-	CancelRide(ctx context.Context, arg CancelRideParams) error
+	// return all the data for status update
+	CancelRide(ctx context.Context, arg CancelRideParams) (CancelRideRow, error)
 	CreateAuditLog(ctx context.Context, arg CreateAuditLogParams) error
-	CreateRide(ctx context.Context, arg CreateRideParams) (Ride, error)
+	CreateRide(ctx context.Context, arg CreateRideParams) (CreateRideRow, error)
 	// Returns the ride with basic info
-	GetRide(ctx context.Context, id pgtype.UUID) (GetRideRow, error)
-	GetRidesByPassengerID(ctx context.Context, passengerID pgtype.UUID) ([]Ride, error)
-	UpdateRide(ctx context.Context, arg UpdateRideParams) (Ride, error)
-	// Updates the status and timestamp
+	GetRide(ctx context.Context, id uuid.UUID) (GetRideRow, error)
+	GetRidesByPassengerID(ctx context.Context, userID uuid.UUID) ([]GetRidesByPassengerIDRow, error)
+	UpdateRideDriver(ctx context.Context, arg UpdateRideDriverParams) error
+	UpdateRideLocation(ctx context.Context, arg UpdateRideLocationParams) error
 	UpdateRideStatus(ctx context.Context, arg UpdateRideStatusParams) error
 }
 

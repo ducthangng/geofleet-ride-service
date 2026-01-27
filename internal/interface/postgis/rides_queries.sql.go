@@ -8,72 +8,60 @@ package postgis
 import (
 	"context"
 
+	"github.com/ducthangng/geofleet/ride-service/internal/domain/entity"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const assignDriver = `-- name: AssignDriver :one
-UPDATE rides 
+const cancelRide = `-- name: CancelRide :one
+UPDATE ride_service.rides 
 SET 
-    driver_id = $2, 
-    status = 'ACCEPTED', 
-    updated_at = NOW()
-WHERE 
-    id = $1 
-    AND status = 'MATCHING' 
-    AND driver_id IS NULL
-RETURNING id, passenger_id, driver_id, pickup_point, dropoff_point, status, pickup_address, dropoff_address, estimated_fare, final_fare, currency, payment_method, cancel_reason, created_at, updated_at
+    ride_status = 'CANCELLED', 
+    cancel_reason = $2,
+    updated_at = now()
+WHERE id = $1
+RETURNING
+    id, user_id, 
+    ST_AsBinary(pickup_point)::bytea as pickup_point,  -- cast to bytea to map to overrides
+    ST_AsBinary(dropoff_point)::bytea as dropoff_point,  -- cast to bytea to map to overrides
+    pickup_address, dropoff_address, payment_method, created_at
 `
 
-type AssignDriverParams struct {
-	ID       pgtype.UUID `json:"id"`
-	DriverID pgtype.UUID `json:"driver_id"`
+type CancelRideParams struct {
+	ID           uuid.UUID   `json:"id"`
+	CancelReason pgtype.Text `json:"cancel_reason"`
 }
 
-// Optimistic Locking: Only assign if currently MATCHING and no driver set
-func (q *Queries) AssignDriver(ctx context.Context, arg AssignDriverParams) (Ride, error) {
-	row := q.db.QueryRow(ctx, assignDriver, arg.ID, arg.DriverID)
-	var i Ride
+type CancelRideRow struct {
+	ID             uuid.UUID          `json:"id"`
+	UserID         uuid.UUID          `json:"user_id"`
+	PickupPoint    entity.Point       `json:"pickup_point"`
+	DropoffPoint   entity.Point       `json:"dropoff_point"`
+	PickupAddress  string             `json:"pickup_address"`
+	DropoffAddress string             `json:"dropoff_address"`
+	PaymentMethod  PaymentMethod      `json:"payment_method"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+// return all the data for status update
+func (q *Queries) CancelRide(ctx context.Context, arg CancelRideParams) (CancelRideRow, error) {
+	row := q.db.QueryRow(ctx, cancelRide, arg.ID, arg.CancelReason)
+	var i CancelRideRow
 	err := row.Scan(
 		&i.ID,
-		&i.PassengerID,
-		&i.DriverID,
+		&i.UserID,
 		&i.PickupPoint,
 		&i.DropoffPoint,
-		&i.Status,
 		&i.PickupAddress,
 		&i.DropoffAddress,
-		&i.EstimatedFare,
-		&i.FinalFare,
-		&i.Currency,
 		&i.PaymentMethod,
-		&i.CancelReason,
 		&i.CreatedAt,
-		&i.UpdatedAt,
 	)
 	return i, err
 }
 
-const cancelRide = `-- name: CancelRide :exec
-UPDATE rides 
-SET 
-    status = 'CANCELLED', 
-    cancel_reason = $2,
-    updated_at = now()
-WHERE id = $1
-`
-
-type CancelRideParams struct {
-	ID           pgtype.UUID `json:"id"`
-	CancelReason pgtype.Text `json:"cancel_reason"`
-}
-
-func (q *Queries) CancelRide(ctx context.Context, arg CancelRideParams) error {
-	_, err := q.db.Exec(ctx, cancelRide, arg.ID, arg.CancelReason)
-	return err
-}
-
 const createAuditLog = `-- name: CreateAuditLog :exec
-INSERT INTO ride_audit_logs (
+INSERT INTO ride_service.ride_audit_logs (
     ride_id, old_status, new_status, action_by, note
 ) VALUES (
     $1, $2, $3, $4, $5
@@ -81,10 +69,10 @@ INSERT INTO ride_audit_logs (
 `
 
 type CreateAuditLogParams struct {
-	RideID    pgtype.UUID    `json:"ride_id"`
+	RideID    uuid.UUID      `json:"ride_id"`
 	OldStatus NullRideStatus `json:"old_status"`
 	NewStatus RideStatus     `json:"new_status"`
-	ActionBy  pgtype.UUID    `json:"action_by"`
+	ActionBy  uuid.UUID      `json:"action_by"`
 	Note      pgtype.Text    `json:"note"`
 }
 
@@ -100,153 +88,163 @@ func (q *Queries) CreateAuditLog(ctx context.Context, arg CreateAuditLogParams) 
 }
 
 const createRide = `-- name: CreateRide :one
-INSERT INTO rides (
-    passenger_id, 
+INSERT INTO ride_service.rides (
+    user_id, 
     pickup_point, 
     dropoff_point, 
     pickup_address, 
     dropoff_address, 
-    estimated_fare, 
-    final_fare,
-    currency, 
-    payment_method,
-    status
+    payment_method
 ) VALUES (
     $1, 
-    ST_SetSRID(ST_MakePoint($2::float8, $3::float8), 4326)::geography, -- Pickup Long, Lat
-    ST_SetSRID(ST_MakePoint($4::float8, $5::float8), 4326)::geography, -- Dropoff Long, Lat
-    $6, $7, $8, $9, $10, $11, 
-    'CREATED'
+    ST_SetSRID(ST_MakePoint($2::float8, $3::float8), 4326), -- Pickup Long, Lat
+    ST_SetSRID(ST_MakePoint($4::float8, $5::float8), 4326), -- Dropoff Long, Lat
+    $6, 
+    $7, 
+    $8
 )
-RETURNING id, passenger_id, driver_id, pickup_point, dropoff_point, status, pickup_address, dropoff_address, estimated_fare, final_fare, currency, payment_method, cancel_reason, created_at, updated_at
+RETURNING 
+    id, user_id, 
+    ST_AsBinary(pickup_point)::bytea as pickup_point,  -- cast to bytea to map to overrides
+    ST_AsBinary(dropoff_point)::bytea as dropoff_point,  -- cast to bytea to map to overrides
+    pickup_address, dropoff_address, payment_method, created_at
 `
 
 type CreateRideParams struct {
-	PassengerID    pgtype.UUID    `json:"passenger_id"`
-	Column2        float64        `json:"column_2"`
-	Column3        float64        `json:"column_3"`
-	Column4        float64        `json:"column_4"`
-	Column5        float64        `json:"column_5"`
-	PickupAddress  string         `json:"pickup_address"`
-	DropoffAddress string         `json:"dropoff_address"`
-	EstimatedFare  pgtype.Numeric `json:"estimated_fare"`
-	FinalFare      pgtype.Numeric `json:"final_fare"`
-	Currency       string         `json:"currency"`
-	PaymentMethod  PaymentMethod  `json:"payment_method"`
+	UserID           uuid.UUID     `json:"user_id"`
+	PickupLongitude  float64       `json:"pickup_longitude"`
+	PickupLatitude   float64       `json:"pickup_latitude"`
+	DropoffLongitude float64       `json:"dropoff_longitude"`
+	DropoffLatitude  float64       `json:"dropoff_latitude"`
+	PickupAddress    string        `json:"pickup_address"`
+	DropoffAddress   string        `json:"dropoff_address"`
+	PaymentMethod    PaymentMethod `json:"payment_method"`
 }
 
-func (q *Queries) CreateRide(ctx context.Context, arg CreateRideParams) (Ride, error) {
+type CreateRideRow struct {
+	ID             uuid.UUID          `json:"id"`
+	UserID         uuid.UUID          `json:"user_id"`
+	PickupPoint    entity.Point       `json:"pickup_point"`
+	DropoffPoint   entity.Point       `json:"dropoff_point"`
+	PickupAddress  string             `json:"pickup_address"`
+	DropoffAddress string             `json:"dropoff_address"`
+	PaymentMethod  PaymentMethod      `json:"payment_method"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) CreateRide(ctx context.Context, arg CreateRideParams) (CreateRideRow, error) {
 	row := q.db.QueryRow(ctx, createRide,
-		arg.PassengerID,
-		arg.Column2,
-		arg.Column3,
-		arg.Column4,
-		arg.Column5,
+		arg.UserID,
+		arg.PickupLongitude,
+		arg.PickupLatitude,
+		arg.DropoffLongitude,
+		arg.DropoffLatitude,
 		arg.PickupAddress,
 		arg.DropoffAddress,
-		arg.EstimatedFare,
-		arg.FinalFare,
-		arg.Currency,
 		arg.PaymentMethod,
 	)
-	var i Ride
+	var i CreateRideRow
 	err := row.Scan(
 		&i.ID,
-		&i.PassengerID,
-		&i.DriverID,
+		&i.UserID,
 		&i.PickupPoint,
 		&i.DropoffPoint,
-		&i.Status,
 		&i.PickupAddress,
 		&i.DropoffAddress,
-		&i.EstimatedFare,
-		&i.FinalFare,
-		&i.Currency,
 		&i.PaymentMethod,
-		&i.CancelReason,
 		&i.CreatedAt,
-		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const getRide = `-- name: GetRide :one
 SELECT 
-    id, passenger_id, driver_id, status, 
-    ST_X(pickup_point::geometry) as pickup_lon,
-    ST_Y(pickup_point::geometry) as pickup_lat,
-    ST_X(dropoff_point::geometry) as dropoff_lon,
-    ST_Y(dropoff_point::geometry) as dropoff_lat,
-    pickup_address, dropoff_address, estimated_fare, created_at
-FROM rides
+    id, user_id, driver_id, ride_status, 
+    ST_AsBinary(pickup_point)::bytea as pickup_point,  -- cast to bytea to map to overrides
+    ST_AsBinary(dropoff_point)::bytea as dropoff_point,  -- cast to bytea to map to overrides
+    pickup_address, dropoff_address, payment_method, created_at, updated_at
+FROM ride_service.rides
 WHERE id = $1 LIMIT 1
 `
 
 type GetRideRow struct {
-	ID             pgtype.UUID        `json:"id"`
-	PassengerID    pgtype.UUID        `json:"passenger_id"`
+	ID             uuid.UUID          `json:"id"`
+	UserID         uuid.UUID          `json:"user_id"`
 	DriverID       pgtype.UUID        `json:"driver_id"`
-	Status         RideStatus         `json:"status"`
-	PickupLon      interface{}        `json:"pickup_lon"`
-	PickupLat      interface{}        `json:"pickup_lat"`
-	DropoffLon     interface{}        `json:"dropoff_lon"`
-	DropoffLat     interface{}        `json:"dropoff_lat"`
+	RideStatus     RideStatus         `json:"ride_status"`
+	PickupPoint    entity.Point       `json:"pickup_point"`
+	DropoffPoint   entity.Point       `json:"dropoff_point"`
 	PickupAddress  string             `json:"pickup_address"`
 	DropoffAddress string             `json:"dropoff_address"`
-	EstimatedFare  pgtype.Numeric     `json:"estimated_fare"`
+	PaymentMethod  PaymentMethod      `json:"payment_method"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
 // Returns the ride with basic info
-func (q *Queries) GetRide(ctx context.Context, id pgtype.UUID) (GetRideRow, error) {
+func (q *Queries) GetRide(ctx context.Context, id uuid.UUID) (GetRideRow, error) {
 	row := q.db.QueryRow(ctx, getRide, id)
 	var i GetRideRow
 	err := row.Scan(
 		&i.ID,
-		&i.PassengerID,
+		&i.UserID,
 		&i.DriverID,
-		&i.Status,
-		&i.PickupLon,
-		&i.PickupLat,
-		&i.DropoffLon,
-		&i.DropoffLat,
+		&i.RideStatus,
+		&i.PickupPoint,
+		&i.DropoffPoint,
 		&i.PickupAddress,
 		&i.DropoffAddress,
-		&i.EstimatedFare,
+		&i.PaymentMethod,
 		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const getRidesByPassengerID = `-- name: GetRidesByPassengerID :many
-SELECT id, passenger_id, driver_id, pickup_point, dropoff_point, status, pickup_address, dropoff_address, estimated_fare, final_fare, currency, payment_method, cancel_reason, created_at, updated_at FROM rides
-WHERE passenger_id = $1
+SELECT 
+    id, user_id, driver_id, ride_status, 
+    ST_AsBinary(pickup_point)::bytea as pickup_point,  -- cast to bytea to map to overrides
+    ST_AsBinary(dropoff_point)::bytea as dropoff_point,  -- cast to bytea to map to overrides
+    pickup_address, dropoff_address, payment_method, created_at, updated_at
+FROM ride_service.rides
+WHERE user_id = $1
 ORDER BY created_at DESC
 `
 
-func (q *Queries) GetRidesByPassengerID(ctx context.Context, passengerID pgtype.UUID) ([]Ride, error) {
-	rows, err := q.db.Query(ctx, getRidesByPassengerID, passengerID)
+type GetRidesByPassengerIDRow struct {
+	ID             uuid.UUID          `json:"id"`
+	UserID         uuid.UUID          `json:"user_id"`
+	DriverID       pgtype.UUID        `json:"driver_id"`
+	RideStatus     RideStatus         `json:"ride_status"`
+	PickupPoint    entity.Point       `json:"pickup_point"`
+	DropoffPoint   entity.Point       `json:"dropoff_point"`
+	PickupAddress  string             `json:"pickup_address"`
+	DropoffAddress string             `json:"dropoff_address"`
+	PaymentMethod  PaymentMethod      `json:"payment_method"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) GetRidesByPassengerID(ctx context.Context, userID uuid.UUID) ([]GetRidesByPassengerIDRow, error) {
+	rows, err := q.db.Query(ctx, getRidesByPassengerID, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Ride
+	var items []GetRidesByPassengerIDRow
 	for rows.Next() {
-		var i Ride
+		var i GetRidesByPassengerIDRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.PassengerID,
+			&i.UserID,
 			&i.DriverID,
+			&i.RideStatus,
 			&i.PickupPoint,
 			&i.DropoffPoint,
-			&i.Status,
 			&i.PickupAddress,
 			&i.DropoffAddress,
-			&i.EstimatedFare,
-			&i.FinalFare,
-			&i.Currency,
 			&i.PaymentMethod,
-			&i.CancelReason,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -260,89 +258,71 @@ func (q *Queries) GetRidesByPassengerID(ctx context.Context, passengerID pgtype.
 	return items, nil
 }
 
-const updateRide = `-- name: UpdateRide :one
-UPDATE rides SET 
-    driver_id = $2,
-    pickup_point = ST_SetSRID(ST_MakePoint($3::float8, $4::float8), 4326)::geography,
-    dropoff_point = ST_SetSRID(ST_MakePoint($5::float8, $6::float8), 4326)::geography,
-    pickup_address = $7,
-    dropoff_address = $8, 
-    estimated_fare = $9,
-    final_fare = $10, 
-    currency = $11,
-    payment_method = $12,
-    cancel_reason = $13,
-    updated_at = NOW()
+const updateRideDriver = `-- name: UpdateRideDriver :exec
+UPDATE ride_service.rides SET
+    driver_id = $2, updated_at = $3
 WHERE id = $1
-RETURNING id, passenger_id, driver_id, pickup_point, dropoff_point, status, pickup_address, dropoff_address, estimated_fare, final_fare, currency, payment_method, cancel_reason, created_at, updated_at
 `
 
-type UpdateRideParams struct {
-	ID             pgtype.UUID    `json:"id"`
-	DriverID       pgtype.UUID    `json:"driver_id"`
-	Column3        float64        `json:"column_3"`
-	Column4        float64        `json:"column_4"`
-	Column5        float64        `json:"column_5"`
-	Column6        float64        `json:"column_6"`
-	PickupAddress  string         `json:"pickup_address"`
-	DropoffAddress string         `json:"dropoff_address"`
-	EstimatedFare  pgtype.Numeric `json:"estimated_fare"`
-	FinalFare      pgtype.Numeric `json:"final_fare"`
-	Currency       string         `json:"currency"`
-	PaymentMethod  PaymentMethod  `json:"payment_method"`
-	CancelReason   pgtype.Text    `json:"cancel_reason"`
+type UpdateRideDriverParams struct {
+	ID        uuid.UUID          `json:"id"`
+	DriverID  pgtype.UUID        `json:"driver_id"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
 
-func (q *Queries) UpdateRide(ctx context.Context, arg UpdateRideParams) (Ride, error) {
-	row := q.db.QueryRow(ctx, updateRide,
+func (q *Queries) UpdateRideDriver(ctx context.Context, arg UpdateRideDriverParams) error {
+	_, err := q.db.Exec(ctx, updateRideDriver, arg.ID, arg.DriverID, arg.UpdatedAt)
+	return err
+}
+
+const updateRideLocation = `-- name: UpdateRideLocation :exec
+UPDATE ride_service.rides SET 
+    pickup_point = ST_SetSRID(ST_MakePoint($2::float8, $3::float8), 4326), -- Pickup Long, Lat
+    dropoff_point = ST_SetSRID(ST_MakePoint($4::float8, $5::float8), 4326), -- Dropoff Long, Lat
+    pickup_address = $6,
+    dropoff_address = $7, 
+    payment_method = $8,
+    updated_at = NOW()
+WHERE id = $1
+`
+
+type UpdateRideLocationParams struct {
+	ID               uuid.UUID     `json:"id"`
+	PickupLongitude  float64       `json:"pickup_longitude"`
+	PickupLatitude   float64       `json:"pickup_latitude"`
+	DropoffLongitude float64       `json:"dropoff_longitude"`
+	DropoffLatitude  float64       `json:"dropoff_latitude"`
+	PickupAddress    string        `json:"pickup_address"`
+	DropoffAddress   string        `json:"dropoff_address"`
+	PaymentMethod    PaymentMethod `json:"payment_method"`
+}
+
+func (q *Queries) UpdateRideLocation(ctx context.Context, arg UpdateRideLocationParams) error {
+	_, err := q.db.Exec(ctx, updateRideLocation,
 		arg.ID,
-		arg.DriverID,
-		arg.Column3,
-		arg.Column4,
-		arg.Column5,
-		arg.Column6,
+		arg.PickupLongitude,
+		arg.PickupLatitude,
+		arg.DropoffLongitude,
+		arg.DropoffLatitude,
 		arg.PickupAddress,
 		arg.DropoffAddress,
-		arg.EstimatedFare,
-		arg.FinalFare,
-		arg.Currency,
 		arg.PaymentMethod,
-		arg.CancelReason,
 	)
-	var i Ride
-	err := row.Scan(
-		&i.ID,
-		&i.PassengerID,
-		&i.DriverID,
-		&i.PickupPoint,
-		&i.DropoffPoint,
-		&i.Status,
-		&i.PickupAddress,
-		&i.DropoffAddress,
-		&i.EstimatedFare,
-		&i.FinalFare,
-		&i.Currency,
-		&i.PaymentMethod,
-		&i.CancelReason,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
+	return err
 }
 
 const updateRideStatus = `-- name: UpdateRideStatus :exec
-UPDATE rides 
-SET status = $2, updated_at = now()
+UPDATE ride_service.rides 
+SET ride_status = $2, updated_at = now()
 WHERE id = $1
 `
 
 type UpdateRideStatusParams struct {
-	ID     pgtype.UUID `json:"id"`
-	Status RideStatus  `json:"status"`
+	ID         uuid.UUID  `json:"id"`
+	RideStatus RideStatus `json:"ride_status"`
 }
 
-// Updates the status and timestamp
 func (q *Queries) UpdateRideStatus(ctx context.Context, arg UpdateRideStatusParams) error {
-	_, err := q.db.Exec(ctx, updateRideStatus, arg.ID, arg.Status)
+	_, err := q.db.Exec(ctx, updateRideStatus, arg.ID, arg.RideStatus)
 	return err
 }
