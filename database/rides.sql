@@ -66,7 +66,7 @@ CREATE TABLE ride_service.ride_audit_logs (
     ride_id UUID NOT NULL REFERENCES rides(id) ON DELETE CASCADE,
 
     -- What changed?
-    old_status ride_status, -- Nullable (for initial creation)
+    old_status ride_status NOT NULL, -- Nullable (for initial creation)
     new_status ride_status NOT NULL,
 
     -- Who did it?

@@ -7,8 +7,10 @@ import (
 
 	ride_v1 "github.com/ducthangng/geofleet-proto/gen/go/ride/v1"
 	"github.com/ducthangng/geofleet/ride-service/internal/domain/entity"
-	usecase "github.com/ducthangng/geofleet/ride-service/internal/usercase"
-	"github.com/ducthangng/geofleet/ride-service/internal/usercase/usecase_dto"
+	"github.com/ducthangng/geofleet/ride-service/internal/usecase"
+	"github.com/ducthangng/geofleet/ride-service/internal/usecase/usecase_dto"
+
+	"github.com/ducthangng/geofleet/ride-service/service/debugger"
 	"github.com/google/uuid"
 	"google.golang.org/grpc"
 )
@@ -72,8 +74,8 @@ func (rhl *RideHandler) RequestRide(ctx context.Context, input *ride_v1.RequestR
 	return result, nil
 }
 
-func (rhl *RideHandler) SubscribeRideUpdate(*ride_v1.SubscribeRideUpdateRequest, grpc.ServerStreamingServer[ride_v1.SubscribeRideUpdateResponse]) error {
-
+// gateway call this
+func (rhl *RideHandler) SubscribeRideUpdate(input *ride_v1.SubscribeRideUpdateRequest, stream grpc.ServerStreamingServer[ride_v1.SubscribeRideUpdateResponse]) error {
 	return nil
 }
 
@@ -120,14 +122,139 @@ func isTerminatedTrip(s ride_v1.RideStatus) bool {
 	return false
 }
 
-func (rhl *RideHandler) AcceptRide(ctx context.Context) error {
-	return nil
+func (rhl *RideHandler) AcceptRide(ctx context.Context, input *ride_v1.AcceptRideRequest) (*ride_v1.AcceptRideResponse, error) {
+	rideUUID, isValidUUID := rhl.isValidUUID(ctx, input.GetValue().GetRideId())
+	if !isValidUUID {
+		return nil, errors.New("invalid UUID")
+	}
+
+	resp, err := rhl.RideUsecase.AcceptRide(ctx, usecase_dto.AcceptRideInput{
+		RideID: rideUUID,
+		CurrentLocation: entity.Point{
+			Latitude:  input.GetValue().GetCurrentLocation().GetLat(),
+			Longitude: input.GetValue().GetCurrentLocation().GetLng(),
+		},
+		CreatedAt: input.GetValue().GetCreatedAt().AsTime(),
+	})
+
+	if err != nil {
+		debugger.Debugger(err)
+		return nil, err
+	}
+
+	return &ride_v1.AcceptRideResponse{
+		Value: &ride_v1.UniversalRideResponse{
+			RideId:     resp.RideID.String(),
+			RideStatus: ride_v1.RideStatus(resp.RideStatus),
+		},
+	}, nil
 }
 
-func (rhl *RideHandler) CancelRide(ctx context.Context) error {
-	return nil
+func (rhl *RideHandler) StartRide(ctx context.Context, input *ride_v1.StartRideRequest) (*ride_v1.StartRideResponse, error) {
+	rideUUID, isValidUUID := rhl.isValidUUID(ctx, input.GetValue().GetRideId())
+	if !isValidUUID {
+		return nil, errors.New("invalid UUID")
+	}
+
+	resp, err := rhl.RideUsecase.StartRide(ctx, usecase_dto.StartRideInput{
+		RideID: rideUUID,
+		CurrentLocation: entity.Point{
+			Latitude:  input.GetValue().GetCurrentLocation().GetLat(),
+			Longitude: input.GetValue().GetCurrentLocation().GetLng(),
+		},
+		CreatedAt: input.GetValue().GetCreatedAt().AsTime(),
+	})
+
+	if err != nil {
+		debugger.Debugger(err)
+		return nil, err
+	}
+
+	return &ride_v1.StartRideResponse{
+		Value: &ride_v1.UniversalRideResponse{
+			RideId:     resp.RideID.String(),
+			RideStatus: ride_v1.RideStatus(resp.RideStatus),
+		},
+	}, nil
 }
 
-func (rhl *RideHandler) CompleteRide(ctx context.Context) error {
-	return nil
+func (rhl *RideHandler) CancelRide(ctx context.Context, input *ride_v1.CancelRideRequest) (*ride_v1.CancelRideResponse, error) {
+	rideUUID, isValidRideUUID := rhl.isValidUUID(ctx, input.GetValue().GetRideId())
+	if !isValidRideUUID {
+		return nil, errors.New("invalid UUID")
+	}
+
+	userUUID, isValidUserUUID := rhl.isValidUUID(ctx, input.GetUserId())
+	if !isValidUserUUID {
+		return nil, errors.New("invalid UUID")
+	}
+
+	resp, err := rhl.RideUsecase.CancelRide(ctx, usecase_dto.CancelRideInput{
+		RideID:        rideUUID,
+		ProvokeUserID: userUUID,
+		CurrentLocation: entity.Point{
+			Latitude:  input.GetValue().GetCurrentLocation().GetLat(),
+			Longitude: input.GetValue().GetCurrentLocation().GetLng(),
+		},
+		CreatedAt: input.GetValue().GetCreatedAt().AsTime(),
+		Reason:    input.GetReason(),
+		UserRole:  entity.UserRole(input.GetUserRole()),
+	})
+
+	if err != nil {
+		debugger.Debugger(err)
+		return nil, err
+	}
+
+	return &ride_v1.CancelRideResponse{
+		Value: &ride_v1.UniversalRideResponse{
+			RideId:     resp.RideID.String(),
+			RideStatus: ride_v1.RideStatus(resp.RideStatus),
+		},
+		IsSuccess: resp.IsSuccess,
+		Detail:    resp.Detail,
+	}, nil
+}
+
+func (rhl *RideHandler) CompleteRide(ctx context.Context, input *ride_v1.CompleteRideRequest) (*ride_v1.CompleteRideResponse, error) {
+	rideUUID, isValidRideUUID := rhl.isValidUUID(ctx, input.GetValue().GetRideId())
+	if !isValidRideUUID {
+		return nil, errors.New("invalid UUID")
+	}
+
+	resp, err := rhl.RideUsecase.CompleteRide(ctx, usecase_dto.CompleteRideRequest{
+		RideID: rideUUID,
+		CurrentLocation: entity.Point{
+			Latitude:  input.GetValue().GetCurrentLocation().GetLat(),
+			Longitude: input.GetValue().GetCurrentLocation().GetLng(),
+		},
+		CreatedAt: input.GetValue().GetCreatedAt().AsTime(),
+	})
+
+	if err != nil {
+		debugger.Debugger(err)
+		return nil, err
+	}
+
+	return &ride_v1.CompleteRideResponse{
+		Value: &ride_v1.UniversalRideResponse{
+			RideId:     resp.RideID.String(),
+			RideStatus: ride_v1.RideStatus(resp.RideStatus),
+		},
+		TotalTravelDistanceM: resp.TotalTravelDistanceInM,
+		DurationInSecond:     resp.DurationInSecond.Seconds(),
+	}, nil
+}
+
+func (rhl *RideHandler) isValidUUID(ctx context.Context, id string) (res uuid.UUID, isValid bool) {
+	if len(id) == 0 {
+		return res, false
+	}
+
+	res, err := uuid.Parse(id)
+	if err != nil {
+		return res, false
+	}
+
+	return res, true
 }

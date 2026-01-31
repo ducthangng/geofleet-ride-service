@@ -69,11 +69,11 @@ INSERT INTO ride_service.ride_audit_logs (
 `
 
 type CreateAuditLogParams struct {
-	RideID    uuid.UUID      `json:"ride_id"`
-	OldStatus NullRideStatus `json:"old_status"`
-	NewStatus RideStatus     `json:"new_status"`
-	ActionBy  uuid.UUID      `json:"action_by"`
-	Note      pgtype.Text    `json:"note"`
+	RideID    uuid.UUID   `json:"ride_id"`
+	OldStatus RideStatus  `json:"old_status"`
+	NewStatus RideStatus  `json:"new_status"`
+	ActionBy  uuid.UUID   `json:"action_by"`
+	Note      pgtype.Text `json:"note"`
 }
 
 func (q *Queries) CreateAuditLog(ctx context.Context, arg CreateAuditLogParams) error {
@@ -170,7 +170,7 @@ WHERE id = $1 LIMIT 1
 type GetRideRow struct {
 	ID             uuid.UUID          `json:"id"`
 	UserID         uuid.UUID          `json:"user_id"`
-	DriverID       pgtype.UUID        `json:"driver_id"`
+	DriverID       uuid.UUID          `json:"driver_id"`
 	RideStatus     RideStatus         `json:"ride_status"`
 	PickupPoint    entity.Point       `json:"pickup_point"`
 	DropoffPoint   entity.Point       `json:"dropoff_point"`
@@ -215,7 +215,7 @@ ORDER BY created_at DESC
 type GetRidesByPassengerIDRow struct {
 	ID             uuid.UUID          `json:"id"`
 	UserID         uuid.UUID          `json:"user_id"`
-	DriverID       pgtype.UUID        `json:"driver_id"`
+	DriverID       uuid.UUID          `json:"driver_id"`
 	RideStatus     RideStatus         `json:"ride_status"`
 	PickupPoint    entity.Point       `json:"pickup_point"`
 	DropoffPoint   entity.Point       `json:"dropoff_point"`
@@ -258,20 +258,22 @@ func (q *Queries) GetRidesByPassengerID(ctx context.Context, userID uuid.UUID) (
 	return items, nil
 }
 
-const updateRideDriver = `-- name: UpdateRideDriver :exec
+const updateRide = `-- name: UpdateRide :exec
 UPDATE ride_service.rides SET
-    driver_id = $2, updated_at = $3
+    driver_id = $2,
+    ride_status = $3,
+    updated_at = now()
 WHERE id = $1
 `
 
-type UpdateRideDriverParams struct {
-	ID        uuid.UUID          `json:"id"`
-	DriverID  pgtype.UUID        `json:"driver_id"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+type UpdateRideParams struct {
+	ID         uuid.UUID  `json:"id"`
+	DriverID   uuid.UUID  `json:"driver_id"`
+	RideStatus RideStatus `json:"ride_status"`
 }
 
-func (q *Queries) UpdateRideDriver(ctx context.Context, arg UpdateRideDriverParams) error {
-	_, err := q.db.Exec(ctx, updateRideDriver, arg.ID, arg.DriverID, arg.UpdatedAt)
+func (q *Queries) UpdateRide(ctx context.Context, arg UpdateRideParams) error {
+	_, err := q.db.Exec(ctx, updateRide, arg.ID, arg.DriverID, arg.RideStatus)
 	return err
 }
 
@@ -312,7 +314,7 @@ func (q *Queries) UpdateRideLocation(ctx context.Context, arg UpdateRideLocation
 }
 
 const updateRideStatus = `-- name: UpdateRideStatus :exec
-UPDATE ride_service.rides 
+UPDATE ride_service.rides   
 SET ride_status = $2, updated_at = now()
 WHERE id = $1
 `

@@ -30,13 +30,15 @@ UPDATE ride_service.rides SET
     updated_at = NOW()
 WHERE id = $1;
 
--- name: UpdateRideDriver :exec
+-- name: UpdateRide :exec
 UPDATE ride_service.rides SET
-    driver_id = $2, updated_at = $3
+    driver_id = $2,
+    ride_status = $3,
+    updated_at = now()
 WHERE id = $1;
 
 -- name: UpdateRideStatus :exec
-UPDATE ride_service.rides 
+UPDATE ride_service.rides   
 SET ride_status = $2, updated_at = now()
 WHERE id = $1;
 

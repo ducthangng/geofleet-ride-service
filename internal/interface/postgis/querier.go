@@ -18,7 +18,7 @@ type Querier interface {
 	// Returns the ride with basic info
 	GetRide(ctx context.Context, id uuid.UUID) (GetRideRow, error)
 	GetRidesByPassengerID(ctx context.Context, userID uuid.UUID) ([]GetRidesByPassengerIDRow, error)
-	UpdateRideDriver(ctx context.Context, arg UpdateRideDriverParams) error
+	UpdateRide(ctx context.Context, arg UpdateRideParams) error
 	UpdateRideLocation(ctx context.Context, arg UpdateRideLocationParams) error
 	UpdateRideStatus(ctx context.Context, arg UpdateRideStatusParams) error
 }

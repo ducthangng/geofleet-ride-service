@@ -11,7 +11,7 @@ import (
 	"syscall"
 
 	"github.com/ducthangng/geofleet/ride-service/internal/handler/middleware"
-	"github.com/ducthangng/geofleet/ride-service/registry"
+	"github.com/ducthangng/geofleet/ride-service/internal/registry"
 	"github.com/ducthangng/geofleet/ride-service/singleton"
 	"github.com/lmittmann/tint"
 	"google.golang.org/grpc"

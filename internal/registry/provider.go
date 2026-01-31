@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 
+	"github.com/ducthangng/geofleet/ride-service/internal/domain/repository"
 	"github.com/ducthangng/geofleet/ride-service/internal/handler"
 	"github.com/ducthangng/geofleet/ride-service/internal/interface/postgis"
 	"github.com/ducthangng/geofleet/ride-service/internal/interface/redis"
-	usecase "github.com/ducthangng/geofleet/ride-service/internal/usercase"
+	"github.com/ducthangng/geofleet/ride-service/internal/usecase"
+
 	"github.com/ducthangng/geofleet/ride-service/singleton"
 	"github.com/google/wire"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -31,8 +33,15 @@ func ProvideRedisRepository(ctx context.Context) *redis.RedisQueries {
 	return redis.NewRedisQuerier()
 }
 
+func ProvideStoreRepository(ctx context.Context, queries *postgis.Queries) *repository.DataStore {
+	return &repository.DataStore{
+		DB:      singleton.GetConn().DB,
+		Queries: queries,
+	}
+}
+
 // ProvideUserUsecase provides the usecase struct
-func ProvideRideUsecase(querier *postgis.Queries, redisQuerier *redis.RedisQueries) *usecase.RideUsecaseService {
+func ProvideRideUsecase(querier *repository.DataStore, redisQuerier *redis.RedisQueries) *usecase.RideUsecaseService {
 	return usecase.NewUserUsecaseInteractor(querier, redisQuerier)
 }
 
@@ -41,6 +50,7 @@ var ProviderSet = wire.NewSet(
 	ProvideDBPool,
 	ProvideRepository,
 	ProvideRedisRepository,
+	ProvideStoreRepository,
 	ProvideRideUsecase,
 	wire.Bind(new(usecase.RideUsecase), new(*usecase.RideUsecaseService)),
 	handler.NewRideHandler,

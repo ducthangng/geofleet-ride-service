@@ -1,45 +1,28 @@
 package kafka
 
 import (
-	"context"
-
 	"github.com/ducthangng/geofleet/ride-service/internal/handler"
-	"github.com/ducthangng/geofleet/ride-service/singleton"
 )
 
 type KafkaConsumer struct {
 	RideHandler handler.RideHandler
 }
 
-func (consumer *KafkaConsumer) Listen(ctx context.Context) error {
-	kafka := singleton.GetKafkaReader()
+// func (consumer *KafkaConsumer) SubscribeRideUpdates(ctx context.Context) error {
+// 	kafka := singleton.GetKafkaManager().GetReader(ctx, singleton.KAFKA_TOPIC_RIDE_UDPATE)
 
-	for {
-		message, err := kafka.ReadMessage(ctx)
-		if err != nil {
-			return err
-		}
+// 	for {
+// 		message, err := kafka.ReadMessage(ctx)
+// 		if err != nil {
+// 			return err
+// 		}
 
-		var eventType string
-		for _, v := range message.Headers {
-			if v.Key == "event_type" {
-				eventType = string(v.Value)
-				break
-			}
-		}
+// 		rideUpdates, err := sonic.UnmarshalString()
 
-		switch eventType {
-		case "REQUEST_RIDE":
-			// go consumer.RideHandler.RequestRide(ctx)
-		case "ACCEPT_RIDE":
-			// go consumer.RideHandler.AcceptRide(ctx)
-		case "CANCEL_RIDE":
-			// go consumer.RideHandler.CancelRide(ctx)s
-		case "COMPLETE_RIDE":
-			// go consumer.RideHandler.CompleteRide(ctx)
+// 		switch eventType {
 
-		default:
-			continue
-		}
-	}
-}
+// 		default:
+// 			continue
+// 		}
+// 	}
+// }

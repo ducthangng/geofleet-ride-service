@@ -106,7 +106,7 @@ func (ns NullRideStatus) Value() (driver.Value, error) {
 type RideServiceRide struct {
 	ID             uuid.UUID          `json:"id"`
 	UserID         uuid.UUID          `json:"user_id"`
-	DriverID       pgtype.UUID        `json:"driver_id"`
+	DriverID       uuid.UUID          `json:"driver_id"`
 	PickupPoint    entity.Point       `json:"pickup_point"`
 	DropoffPoint   entity.Point       `json:"dropoff_point"`
 	RideStatus     RideStatus         `json:"ride_status"`
@@ -124,7 +124,7 @@ type RideServiceRide struct {
 type RideServiceRideAuditLog struct {
 	ID        uuid.UUID          `json:"id"`
 	RideID    uuid.UUID          `json:"ride_id"`
-	OldStatus NullRideStatus     `json:"old_status"`
+	OldStatus RideStatus         `json:"old_status"`
 	NewStatus RideStatus         `json:"new_status"`
 	ActionBy  uuid.UUID          `json:"action_by"`
 	Note      pgtype.Text        `json:"note"`

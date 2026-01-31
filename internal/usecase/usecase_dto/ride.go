@@ -37,22 +37,69 @@ type RideStatusOutput struct {
 }
 
 type AcceptRideInput struct {
-	RideID   string
-	DriverID string
+	RideID          uuid.UUID
+	DriverID        uuid.UUID
+	CurrentLocation entity.Point
+	CreatedAt       time.Time
+	Note            string
 }
 
-type UpdateTripStatusInput struct {
-	RideID string
-	Status string  // "ARRIVED", "IN_PROGRESS", "COMPLETED"
-	Lat    float64 // Location where status changed
-	Lon    float64
+type AcceptRideOutput struct {
+	RideID     uuid.UUID
+	RideStatus entity.RideStatus
+	IsSuccess  bool
+	Reason     string
 }
 
-type LocationOutput struct {
-	Lat       float64
-	Lon       float64
-	Bearing   float64
-	Timestamp time.Time
+type ArriveRideInput struct {
+	RideID          uuid.UUID
+	CurrentLocation entity.Point
+	CreatedAt       time.Time
+}
+
+type ArrivedRideOutput struct {
+	RideID     string
+	RideStatus entity.RideStatus
+}
+
+type StartRideInput struct {
+	RideID          uuid.UUID
+	CurrentLocation entity.Point
+	CreatedAt       time.Time
+}
+
+type StartRideOutput struct {
+	RideID     uuid.UUID
+	RideStatus entity.RideStatus
+}
+
+type CancelRideInput struct {
+	RideID          uuid.UUID
+	ProvokeUserID   uuid.UUID
+	Reason          string
+	UserRole        entity.UserRole
+	CurrentLocation entity.Point
+	CreatedAt       time.Time
+}
+
+type CancelRideOutput struct {
+	IsSuccess  bool
+	RideID     uuid.UUID
+	RideStatus entity.RideStatus
+	Detail     string
+}
+
+type CompleteRideRequest struct {
+	RideID          uuid.UUID
+	CurrentLocation entity.Point
+	CreatedAt       time.Time
+}
+
+type CompleteRideResponse struct {
+	RideID                 uuid.UUID
+	RideStatus             entity.RideStatus
+	DurationInSecond       time.Duration
+	TotalTravelDistanceInM float64
 }
 
 type FareFinalOutput struct {
