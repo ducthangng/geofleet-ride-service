@@ -24,3 +24,7 @@ type RideUsecase interface {
 	// SetTripStatus updates state (Arrived, Start Trip, End Trip).
 	CompleteRide(ctx context.Context, input usecase_dto.CompleteRideRequest) (usecase_dto.CompleteRideResponse, error)
 }
+
+type EventUsecase interface {
+	SubcribeRideUpdates(ctx context.Context, data usecase_dto.SubscribeUpdateRideParams) error
+}

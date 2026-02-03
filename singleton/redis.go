@@ -15,6 +15,10 @@ var (
 	redisOnce   sync.Once
 )
 
+const (
+// REDIS_UPDATES_RIDE string
+)
+
 // GetRedisClient returns a singleton instance of the Redis Client
 func GetRedisClient() *redis.Client {
 	redisOnce.Do(func() {

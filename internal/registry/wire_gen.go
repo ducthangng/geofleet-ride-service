@@ -22,6 +22,8 @@ func BuildHandlerSet(ctx context.Context) (*handler.RideHandler, error) {
 	dataStore := ProvideStoreRepository(ctx, queries)
 	redisQueries := ProvideRedisRepository(ctx)
 	rideUsecaseService := ProvideRideUsecase(dataStore, redisQueries)
-	rideHandler := handler.NewRideHandler(rideUsecaseService)
+	kafkaManager := ProvideKafkaRepository(ctx)
+	eventManager := ProvideEventUsecase(redisQueries, kafkaManager)
+	rideHandler := handler.NewRideHandler(rideUsecaseService, eventManager)
 	return rideHandler, nil
 }

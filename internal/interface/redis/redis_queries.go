@@ -2,12 +2,14 @@ package redis
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/bytedance/sonic"
 	"github.com/ducthangng/geofleet/ride-service/internal/domain/entity"
 	"github.com/ducthangng/geofleet/ride-service/singleton"
 	"github.com/go-redis/redis/v8"
+	"github.com/google/uuid"
 )
 
 type RedisQueries struct {
@@ -67,4 +69,43 @@ func (r *RedisQueries) GetRide(ctx context.Context, key string) (entity.Ride, er
 	}
 
 	return resp, nil
+}
+
+func (r *RedisQueries) Subcribe(ctx context.Context, channelName string) (<-chan string, error) {
+	if len(channelName) == 0 {
+		return nil, errors.New("channelName is empty")
+	}
+
+	pubsub := r.Client.Subscribe(ctx, channelName)
+	defer pubsub.Close()
+
+	if _, err := pubsub.Receive(ctx); err != nil {
+		return nil, err
+	}
+
+	output := make(chan string)
+	defer close(output)
+
+	go func() {
+		ch := pubsub.Channel()
+
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case msg, ok := <-ch:
+				if !ok {
+					return
+				}
+
+				output <- msg.Payload
+			}
+		}
+	}()
+
+	return output, nil
+}
+
+func (r *RedisQueries) GetUpdateRideChannel(ctx context.Context, rideId uuid.UUID) string {
+	return rideId.String() + "update_rides"
 }

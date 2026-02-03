@@ -6,6 +6,7 @@ import (
 
 	"github.com/ducthangng/geofleet/ride-service/internal/domain/repository"
 	"github.com/ducthangng/geofleet/ride-service/internal/handler"
+	"github.com/ducthangng/geofleet/ride-service/internal/interface/kafka"
 	"github.com/ducthangng/geofleet/ride-service/internal/interface/postgis"
 	"github.com/ducthangng/geofleet/ride-service/internal/interface/redis"
 	"github.com/ducthangng/geofleet/ride-service/internal/usecase"
@@ -33,6 +34,10 @@ func ProvideRedisRepository(ctx context.Context) *redis.RedisQueries {
 	return redis.NewRedisQuerier()
 }
 
+func ProvideKafkaRepository(ctx context.Context) *kafka.KafkaManager {
+	return kafka.NewEventManager()
+}
+
 func ProvideStoreRepository(ctx context.Context, queries *postgis.Queries) *repository.DataStore {
 	return &repository.DataStore{
 		DB:      singleton.GetConn().DB,
@@ -45,13 +50,21 @@ func ProvideRideUsecase(querier *repository.DataStore, redisQuerier *redis.Redis
 	return usecase.NewUserUsecaseInteractor(querier, redisQuerier)
 }
 
+// ProvideUserUsecase provides the usecase struct
+func ProvideEventUsecase(querier *redis.RedisQueries, kafka *kafka.KafkaManager) *usecase.EventManager {
+	return usecase.NewEventManager(querier, kafka)
+}
+
 // ProviderSet groups these together (Optional, but clean)
 var ProviderSet = wire.NewSet(
 	ProvideDBPool,
 	ProvideRepository,
 	ProvideRedisRepository,
+	ProvideKafkaRepository,
 	ProvideStoreRepository,
 	ProvideRideUsecase,
+	ProvideEventUsecase,
 	wire.Bind(new(usecase.RideUsecase), new(*usecase.RideUsecaseService)),
+	wire.Bind(new(usecase.EventUsecase), new(*usecase.EventManager)),
 	handler.NewRideHandler,
 )

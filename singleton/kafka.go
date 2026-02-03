@@ -2,6 +2,7 @@ package singleton
 
 import (
 	"context"
+	"log"
 	"sync"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 
 type KafkaManager struct {
 	readers map[string]*kafka.Reader
+	writers map[string]*kafka.Writer
 	mu      sync.Mutex
 }
 
@@ -23,6 +25,7 @@ var (
 func NewKafkaManager() *KafkaManager {
 	return &KafkaManager{
 		readers: map[string]*kafka.Reader{},
+		writers: map[string]*kafka.Writer{},
 	}
 }
 
@@ -56,6 +59,22 @@ func (m *KafkaManager) GetReader(ctx context.Context, topic KAFKA_TOPIC) *kafka.
 	return kafkaReader
 }
 
+func (m *KafkaManager) GetWriter(ctx context.Context, topic KAFKA_TOPIC) *kafka.Writer {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	kafkaWriter, ok := m.writers[topic.String()]
+	if !ok {
+		// register
+		newKafka := m.registerKafkaWriter(topic.String())
+		m.writers[topic.String()] = newKafka
+
+		return kafkaWriter
+	}
+
+	return kafkaWriter
+}
+
 func (m *KafkaManager) registerKafkaReader(topic string) *kafka.Reader {
 	brokers := GetConfig().Server.KafkaBrokers
 
@@ -70,6 +89,28 @@ func (m *KafkaManager) registerKafkaReader(topic string) *kafka.Reader {
 	})
 
 	return kafkaReader
+}
+
+func (m *KafkaManager) registerKafkaWriter(topic string) *kafka.Writer {
+	brokers := GetConfig().Server.KafkaBrokers
+
+	kafkaWriter := kafka.NewWriter(kafka.WriterConfig{
+		Brokers:      brokers,
+		Topic:        topic,
+		Balancer:     &kafka.LeastBytes{}, // Efficiently distributes messages
+		BatchTimeout: 10 * time.Millisecond,
+		// Does this action require callback success notification?
+		// If yes --> false
+		// If no ---> true
+		// TODO: learn more about kafka message behavior before mass deployment
+		Async:        false, // Currently, ride-service does not need to know if the user has receive message that driver accept - deny
+		MaxAttempts:  3,
+		Logger:       kafka.LoggerFunc(log.Printf),
+		ErrorLogger:  kafka.LoggerFunc(log.Printf),
+		WriteTimeout: time.Duration(5 * time.Second),
+	})
+
+	return kafkaWriter
 }
 
 // var (

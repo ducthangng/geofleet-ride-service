@@ -16,13 +16,15 @@ import (
 )
 
 type RideHandler struct {
-	RideUsecase usecase.RideUsecase
+	RideUsecase  usecase.RideUsecase
+	EventUsecase usecase.EventUsecase
 	ride_v1.RideServiceServer
 }
 
-func NewRideHandler(usecaseLayer usecase.RideUsecase) *RideHandler {
+func NewRideHandler(ride usecase.RideUsecase, event usecase.EventUsecase) *RideHandler {
 	return &RideHandler{
-		RideUsecase: usecaseLayer,
+		RideUsecase:  ride,
+		EventUsecase: event,
 	}
 }
 
@@ -76,6 +78,31 @@ func (rhl *RideHandler) RequestRide(ctx context.Context, input *ride_v1.RequestR
 
 // gateway call this
 func (rhl *RideHandler) SubscribeRideUpdate(input *ride_v1.SubscribeRideUpdateRequest, stream grpc.ServerStreamingServer[ride_v1.SubscribeRideUpdateResponse]) error {
+	ctx := stream.Context()
+
+	if len(input.RideId) != 36 || len(input.UserId) != 36 {
+		return errors.New("invalid input")
+	}
+
+	// parse
+	rideUUID, err := uuid.Parse(input.RideId)
+	if err != nil {
+		return err
+	}
+
+	userUUID, err := uuid.Parse(input.UserId)
+	if err != nil {
+		return err
+	}
+
+	// call to listen
+	if err = rhl.EventUsecase.SubcribeRideUpdates(ctx, usecase_dto.SubscribeUpdateRideParams{
+		PassengerID: userUUID,
+		RideID:      rideUUID,
+	}); err != nil {
+		return err
+	}
+
 	return nil
 }
 
@@ -94,15 +121,6 @@ func (rhl *RideHandler) TrackMultipleRides(input *ride_v1.TrackMultipleRidesRequ
 
 		case <-ticker.C:
 			ride, err := rhl.RideUsecase.GetTripStatus(ctx, input.RideIds[0]) // assume
-			if err != nil {
-				return err
-			}
-
-			// err = stream.Send(&ride_v1.GetRideStatusResponse{
-			// 	// RideId: ride.RideID,
-			// 	///
-			// })
-
 			if err != nil {
 				return err
 			}
