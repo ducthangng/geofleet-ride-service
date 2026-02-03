@@ -34,8 +34,8 @@ github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc h1:U9qPSI2PIWSS1
 github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/dgryski/go-rendezvous v0.0.0-20200823014737-9f7001d12a5f h1:lO4WD4F/rVNCu3HqELle0jiPLLBs70cWOduZpkS1E78=
 github.com/dgryski/go-rendezvous v0.0.0-20200823014737-9f7001d12a5f/go.mod h1:cuUVRXasLTGF7a8hSLbxyZXjz+1KgoB3wDUb6vlszIc=
-github.com/ducthangng/geofleet-proto v0.0.0-20260128042556-68534e0e3438 h1:mQIQ4JHRKVE8g3rbQPl8Tx6tZd5Fcam0y2I4qyuZtHo=
-github.com/ducthangng/geofleet-proto v0.0.0-20260128042556-68534e0e3438/go.mod h1:2zERKzZECJraxnPwFzlI662W7Y2wHYcvElZHjnLhdYY=
+github.com/ducthangng/geofleet-proto v0.0.0-20260203041241-9c692e026ccb h1:5GOeuGJ73ki2mUzsbb4MDpP97F9LLweXI4WBEczUJ/g=
+github.com/ducthangng/geofleet-proto v0.0.0-20260203041241-9c692e026ccb/go.mod h1:2zERKzZECJraxnPwFzlI662W7Y2wHYcvElZHjnLhdYY=
 github.com/fatih/color v1.7.0/go.mod h1:Zm6kSWBoL9eyXnKyktHP6abPY2pDugNf5KwzbycvMj4=
 github.com/fatih/color v1.9.0/go.mod h1:eQcE1qtQxscV5RaZvpXrrb8Drkc3/DdQ+uUYCNjL+zU=
 github.com/fatih/color v1.13.0/go.mod h1:kLAiJbzzSOZDVNGyDpeOxJ47H46qBXwg5ILebYFFOfk=

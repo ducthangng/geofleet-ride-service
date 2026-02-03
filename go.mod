@@ -4,7 +4,7 @@ go 1.25.5
 
 require (
 	github.com/bytedance/sonic v1.14.2
-	github.com/ducthangng/geofleet-proto v0.0.0-20260128042556-68534e0e3438
+	github.com/ducthangng/geofleet-proto v0.0.0-20260203041241-9c692e026ccb
 	github.com/go-redis/redis/v8 v8.11.5
 	github.com/golang-jwt/jwt/v5 v5.3.0
 	github.com/google/uuid v1.6.0

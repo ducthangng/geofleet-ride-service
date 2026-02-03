@@ -77,22 +77,20 @@ func (rhl *RideHandler) RequestRide(ctx context.Context, input *ride_v1.RequestR
 }
 
 // gateway call this
-func (rhl *RideHandler) SubscribeRideUpdate(input *ride_v1.SubscribeRideUpdateRequest, stream grpc.ServerStreamingServer[ride_v1.SubscribeRideUpdateResponse]) error {
-	ctx := stream.Context()
-
+func (rhl *RideHandler) SubscribeRideUpdate(ctx context.Context, input *ride_v1.SubscribeRideUpdateRequest) (*ride_v1.SubscribeRideUpdateResponse, error) {
 	if len(input.RideId) != 36 || len(input.UserId) != 36 {
-		return errors.New("invalid input")
+		return nil, errors.New("invalid input")
 	}
 
 	// parse
 	rideUUID, err := uuid.Parse(input.RideId)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	userUUID, err := uuid.Parse(input.UserId)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	// call to listen
@@ -100,10 +98,13 @@ func (rhl *RideHandler) SubscribeRideUpdate(input *ride_v1.SubscribeRideUpdateRe
 		PassengerID: userUUID,
 		RideID:      rideUUID,
 	}); err != nil {
-		return err
+		return nil, err
 	}
 
-	return nil
+	return &ride_v1.SubscribeRideUpdateResponse{
+		RideId:      input.GetRideId(),
+		IsActivated: true,
+	}, nil
 }
 
 func (rhl *RideHandler) TrackMultipleRides(input *ride_v1.TrackMultipleRidesRequest, stream grpc.ServerStreamingServer[ride_v1.TrackMultipleRidesResponse]) error {
