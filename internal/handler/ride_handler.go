@@ -34,7 +34,7 @@ Gateway then make a subscribe request to
 */
 func (rhl *RideHandler) RequestRide(ctx context.Context, input *ride_v1.RequestRideRequest) (*ride_v1.RequestRideResponse, error) {
 	// receive the ride request --> pass downto usecase
-	userUUID, err := uuid.Parse(input.UserId)
+	userUUID, err := uuid.Parse(input.PassengerId)
 	if err != nil {
 		return nil, errors.New("invalid user id")
 	}
@@ -69,15 +69,18 @@ func (rhl *RideHandler) RequestRide(ctx context.Context, input *ride_v1.RequestR
 	}
 
 	result := &ride_v1.RequestRideResponse{
-		RideId:     output.RideID,
-		RideStatus: ride_v1.RideStatus(output.RideStatus),
+		RideId:      output.RideID,
+		PassengerId: input.PassengerId,
+		DriverId:    "",
+		RideStatus:  ride_v1.RideStatus(output.RideStatus),
 	}
 
 	return result, nil
 }
 
+// Listen to the dispatcher of the ride_service
 // gateway call this
-func (rhl *RideHandler) SubscribeRideUpdate(ctx context.Context, input *ride_v1.SubscribeRideUpdateRequest) (*ride_v1.SubscribeRideUpdateResponse, error) {
+func (rhl *RideHandler) TriggerRideUpdate(ctx context.Context, input *ride_v1.TriggerRideUpdateRequest) (*ride_v1.TriggerRideUpdateResponse, error) {
 	if len(input.RideId) != 36 || len(input.UserId) != 36 {
 		return nil, errors.New("invalid input")
 	}
@@ -101,7 +104,7 @@ func (rhl *RideHandler) SubscribeRideUpdate(ctx context.Context, input *ride_v1.
 		return nil, err
 	}
 
-	return &ride_v1.SubscribeRideUpdateResponse{
+	return &ride_v1.TriggerRideUpdateResponse{
 		RideId:      input.GetRideId(),
 		IsActivated: true,
 	}, nil
@@ -276,4 +279,8 @@ func (rhl *RideHandler) isValidUUID(ctx context.Context, id string) (res uuid.UU
 	}
 
 	return res, true
+}
+
+func SubscribeRideUpdate(input *ride_v1.SubscribeRideUpdateRequest, stream grpc.ServerStreamingServer[ride_v1.SubscribeRideUpdateResponse]) error {
+	return nil
 }

@@ -19,7 +19,7 @@ type KAFKA_TOPIC string
 
 var (
 	kafkaManager            *KafkaManager
-	KAFKA_TOPIC_RIDE_UDPATE KAFKA_TOPIC = "KAFKA_TOPIC_USER_UDPATE"
+	KAFKA_TOPIC_RIDE_UDPATE KAFKA_TOPIC = "ride_tracking.ride_updates"
 )
 
 func NewKafkaManager() *KafkaManager {
@@ -36,7 +36,7 @@ func GetKafkaManager() *KafkaManager {
 func (k KAFKA_TOPIC) String() string {
 	switch k {
 	case KAFKA_TOPIC_RIDE_UDPATE:
-		return "KAFKA_TOPIC_USER_UDPATE"
+		return "ride_tracking.ride_updates"
 
 	default:
 		return ""

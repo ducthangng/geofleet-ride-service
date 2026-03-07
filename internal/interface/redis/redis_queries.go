@@ -3,6 +3,8 @@ package redis
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log"
 	"time"
 
 	"github.com/bytedance/sonic"
@@ -16,6 +18,8 @@ type RedisQueries struct {
 	Client *redis.Client
 }
 
+const RideRequestChannel string = "RideRequest"
+
 func NewRedisQuerier() *RedisQueries {
 	return &RedisQueries{
 		Client: singleton.GetRedisClient(),
@@ -23,11 +27,52 @@ func NewRedisQuerier() *RedisQueries {
 }
 
 func (r *RedisQueries) PublishNewRideRequest(ctx context.Context, arg entity.Ride) error {
+	// 1. Serialize object sang JSON
+	data, err := sonic.Marshal(arg)
+	if err != nil {
+		return fmt.Errorf("failed to marshal ride: %w", err)
+	}
+
+	// 2. Publish lên Redis channel
+	err = r.Client.Publish(ctx, RideRequestChannel, data).Err()
+	if err != nil {
+		return fmt.Errorf("failed to publish ride request: %w", err)
+	}
+
 	return nil
 }
 
-func (r *RedisQueries) ListenNewRideRequest(ctx context.Context, arg entity.Ride) error {
-	return nil
+func (r *RedisQueries) ListenNewRideRequest(ctx context.Context, handler func(entity.Ride) error) error {
+	// new subscription
+	sub := r.Client.Subscribe(ctx, RideRequestChannel)
+
+	// check the connection
+	if _, err := sub.Receive(ctx); err != nil {
+		return err
+	}
+
+	// use channel to receive the message continuously
+	ch := sub.Channel()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+
+		case request := <-ch:
+			payload := request.Payload
+
+			// parse
+			var ride entity.Ride
+			if err := sonic.UnmarshalString(payload, &ride); err != nil {
+				log.Fatal("Unmarshall error")
+			}
+
+			if err := handler(ride); err != nil {
+				log.Fatal("handle ride error")
+			}
+		}
+	}
 }
 
 func (r *RedisQueries) SetUserStatus(ctx context.Context, key string, val entity.UserStatus) error {

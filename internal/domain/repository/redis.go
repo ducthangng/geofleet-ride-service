@@ -11,7 +11,7 @@ type RedisQuerier interface {
 	GetUpdateRideChannel(ctx context.Context, rideId uuid.UUID) string
 
 	PublishNewRideRequest(ctx context.Context, arg entity.Ride) error
-	ListenNewRideRequest(ctx context.Context, arg entity.Ride) error
+	ListenNewRideRequest(ctx context.Context, handler func(entity.Ride) error) error
 
 	SetUserStatus(ctx context.Context, key string, val entity.UserStatus) error
 	GetUserStatus(ctx context.Context, key string) (entity.UserStatus, error)
